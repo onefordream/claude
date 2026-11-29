@@ -1,7 +1,7 @@
 /* スイング解析の画面 */
 import { esc, fmtDate, toast, scoreRing, lineChart, statusBadge, confirmBox, $, $$ } from '../../core/ui.js';
 import { imageBlock, dataUrlBlock } from '../../core/ai.js';
-import { loadVideo, extractPose, grabFrame, drawSkeleton } from './pose.js';
+import { loadVideo, extractPose, grabFrame, drawSkeleton, getLandmarker } from './pose.js';
 import { analyzeSwing, CLUBS, SHAPES, GROUPS } from './swing-metrics.js';
 import { coachReport, DRILLS } from './coach-engine.js';
 import { SWING_SCHEMA, swingPrompt } from './prompts.js';
@@ -61,6 +61,7 @@ export async function swingNew(ctx) {
       <label class="btn file-btn">今すぐ撮影<input type="file" accept="video/*" capture="environment" id="sv-cap" hidden></label>
       <a class="btn" href="../swing/" target="_blank" rel="noopener">SWING CAM で撮る ↗</a>
     </div>
+    <p class="status-line" id="sv-status" hidden></p>
     <p class="muted small">コツ：全身と足元が映るように、腰の高さ・2〜3m 離れて固定。スイングの前後1秒以上を含めて10秒以内。可能なら 60fps（スロー撮影）で。</p>
   </section>
   <section class="card" id="sv-trim" hidden>
@@ -88,10 +89,15 @@ export async function swingNew(ctx) {
     $$('#sv-view button', root).forEach((b) => b.onclick = () => {
       view = b.dataset.v; $$('#sv-view button', root).forEach((x) => x.classList.toggle('on', x === b)); hint();
     });
+    const status = (msg, kind = '') => { const el = $('#sv-status', root); el.hidden = !msg; el.textContent = msg || ''; el.className = `status-line ${kind}`; };
     const onFile = async (f) => {
       if (!f) return;
       file = f;
-      try { video = await loadVideo(f); } catch (e) { toast(e.message); return; }
+      status(`動画を読み込み中…（${f.name || '動画'}・${(f.size / 1024 / 1024).toFixed(1)}MB）`);
+      try { video = await loadVideo(f); }
+      catch (e) { console.error(e); status(e.message, 'err'); return; }
+      status(`動画を読み込みました（${video.videoWidth}×${video.videoHeight}・${video.duration.toFixed(1)}秒）。範囲を確認して「解析する」を押してください`, 'ok');
+      getLandmarker('full').catch(() => {}); // 解析エンジンを先に準備しておく
       const v = $('#sv-video', root); v.src = video.src;
       const d = video.duration;
       const s = $('#sv-s', root), e = $('#sv-e', root);
@@ -114,11 +120,12 @@ export async function swingNew(ctx) {
       const prog = $('#sv-prog', root); prog.hidden = false;
       const bar = $('.meter span', prog), txt = $('#sv-prog-t', root);
       try {
-        txt.textContent = '骨格推定モデルを準備中…（初回は数秒〜数十秒）';
+        txt.textContent = '準備中…';
         const fps = $('#sv-hq', root).checked ? 60 : 30;
         const pose = await extractPose(video, {
           start: +$('#sv-s', root).value, end: +$('#sv-e', root).value, fps,
-          onProgress: (p) => { bar.style.width = `${Math.round(p * 100)}%`; txt.textContent = `骨格を解析中… ${Math.round(p * 100)}%`; },
+          onStage: (m) => { txt.textContent = m; },
+          onProgress: (p, found) => { bar.style.width = `${Math.round(p * 100)}%`; txt.textContent = `骨格を解析中… ${Math.round(p * 100)}%（人物を検出したコマ ${found}）`; },
         });
         txt.textContent = '数値を計算中…';
         const params = { view, club: $('#sv-club', root).value, handed: ctx.profile.handed || 'R', heightCm: +ctx.profile.heightCm || 170 };
@@ -140,8 +147,8 @@ export async function swingNew(ctx) {
         location.hash = `#/swing/${entry.id}`;
       } catch (e) {
         console.error(e);
-        toast(e.message || '解析に失敗しました', 5000);
-        txt.textContent = e.message || '解析に失敗しました';
+        txt.textContent = `⚠ ${e.message || '解析に失敗しました'}`;
+        txt.classList.add('err');
         btn.disabled = false;
       }
     };

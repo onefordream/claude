@@ -4,60 +4,104 @@ import { CONFIG } from '../../config.js';
 let landmarkerP = null;
 let modelName = null;
 
-export async function getLandmarker(quality = 'full') {
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+
+export async function getLandmarker(quality = 'full', onStage) {
   if (landmarkerP && modelName === quality) return landmarkerP;
   modelName = quality;
   landmarkerP = (async () => {
-    const vision = await import(CONFIG.CDN.mediapipe);
-    const fileset = await vision.FilesetResolver.forVisionTasks(CONFIG.CDN.mediapipeWasm);
+    onStage?.('解析エンジンを読み込み中…');
+    let vision;
+    try { vision = await withTimeout(import(CONFIG.CDN.mediapipe), 60000, 'timeout'); }
+    catch (e) { throw new Error(`解析エンジンを読み込めませんでした（通信環境を確認してください：${e.message}）`); }
+    let fileset;
+    try { fileset = await withTimeout(vision.FilesetResolver.forVisionTasks(CONFIG.CDN.mediapipeWasm), 60000, 'timeout'); }
+    catch (e) { throw new Error(`解析エンジン（WASM）を準備できませんでした：${e.message}`); }
+    onStage?.('骨格推定モデルを準備中…（初回は数十秒かかることがあります）');
     const opts = (delegate) => ({
       baseOptions: { modelAssetPath: quality === 'lite' ? CONFIG.CDN.poseModelLite : CONFIG.CDN.poseModelFull, delegate },
       runningMode: 'VIDEO', numPoses: 1,
       minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
     });
-    try { return await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
-    catch { return vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
+    try { return await withTimeout(vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')), 90000, 'timeout'); }
+    catch {
+      try { return await withTimeout(vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')), 90000, 'timeout'); }
+      catch (e) { throw new Error(`骨格推定モデルを読み込めませんでした：${e.message}`); }
+    }
   })();
   landmarkerP.catch(() => { landmarkerP = null; });
   return landmarkerP;
 }
 
-const once = (el, ev) => new Promise((res, rej) => {
-  const ok = () => { cleanup(); res(); };
-  const ng = () => { cleanup(); rej(new Error('動画を読み込めませんでした（MP4 / MOV を推奨）')); };
-  const cleanup = () => { el.removeEventListener(ev, ok); el.removeEventListener('error', ng); };
+/** イベントを待つ（タイムアウトつき。timeoutOk=true なら時間切れでも先へ進む） */
+const once = (el, ev, ms = 15000, timeoutOk = false) => new Promise((res, rej) => {
+  const ok = () => { cleanup(); res(true); };
+  const ng = () => { cleanup(); rej(new Error(`動画を読み込めませんでした（${el.error?.message || '形式に未対応の可能性'}）。MP4 / MOV で、10秒以内の動画をお試しください`)); };
+  const tm = setTimeout(() => { cleanup(); timeoutOk ? res(false) : rej(new Error('動画の読み込みに時間がかかりすぎています。短い動画（10秒以内）でお試しください')); }, ms);
+  const cleanup = () => { clearTimeout(tm); el.removeEventListener(ev, ok); el.removeEventListener('error', ng); };
   el.addEventListener(ev, ok); el.addEventListener('error', ng);
 });
 
+let holder = null;
+/** 動画を読み込む。iPhone(Safari) では画面上にない動画はコマを描画しないことがあるため、見えない形で画面に置く */
 export async function loadVideo(file) {
-  const video = document.createElement('video');
-  video.muted = true; video.playsInline = true; video.preload = 'auto';
-  video.src = URL.createObjectURL(file);
-  await once(video, 'loadedmetadata');
-  if (!Number.isFinite(video.duration)) { // 一部ブラウザの録画ファイル対策
-    video.currentTime = 1e9; await once(video, 'seeked'); video.currentTime = 0; await once(video, 'seeked');
+  if (!holder) {
+    holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    document.body.appendChild(holder);
   }
+  holder.innerHTML = '';
+  const video = document.createElement('video');
+  video.muted = true; video.defaultMuted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
+  video.preload = 'auto';
+  video.style.cssText = 'width:320px;height:auto';
+  holder.appendChild(video);
+  video.src = URL.createObjectURL(file);
+  video.load();
+  // ファイル選択の操作中に一瞬再生して、iPhone でもデコードを始めさせる
+  try { const p = video.play(); if (p) await withTimeout(p.catch(() => {}), 3000, 'x').catch(() => {}); video.pause(); } catch {}
+  if (video.readyState < 1) await once(video, 'loadedmetadata');
+  if (video.readyState < 2) await once(video, 'loadeddata', 15000, true);
+  if (!Number.isFinite(video.duration)) { // 一部ブラウザの録画ファイル対策
+    video.currentTime = 1e9; await once(video, 'seeked', 5000, true); video.currentTime = 0; await once(video, 'seeked', 5000, true);
+  }
+  if (!video.videoWidth) throw new Error('動画の映像を読み取れませんでした（音声のみ・未対応形式の可能性）');
+  video.pause();
   return video;
 }
 
 async function seek(video, t) {
-  if (Math.abs(video.currentTime - t) < 1e-4) return;
-  const p = once(video, 'seeked');
+  if (Math.abs(video.currentTime - t) < 1e-4 && video.readyState >= 2) return;
+  const p = once(video, 'seeked', 4000, true);
   video.currentTime = t;
   await p;
+  if (video.readyState < 2) await once(video, 'canplay', 2000, true);
+}
+
+let frameCanvas = null;
+/** 動画の今のコマをキャンバスへ写す（動画を直接渡すより多くの環境で安定） */
+function snapshot(video) {
+  const maxPx = 640;
+  const r = Math.min(1, maxPx / Math.max(video.videoWidth, video.videoHeight));
+  const w = Math.round(video.videoWidth * r), h = Math.round(video.videoHeight * r);
+  frameCanvas ||= document.createElement('canvas');
+  if (frameCanvas.width !== w || frameCanvas.height !== h) { frameCanvas.width = w; frameCanvas.height = h; }
+  frameCanvas.getContext('2d', { willReadFrequently: false }).drawImage(video, 0, 0, w, h);
+  return frameCanvas;
 }
 
 /**
  * 動画の [start, end] 秒を fps で解析して骨格の時系列を返す
- * 返り値 { fps, width, height, frames:[{t, lm:[[x,y,z,vis]...33] | null}], keyImages? }
+ * 返り値 { fps, width, height, frames:[{t, lm:[[x,y,z,vis]...33] | null}] }
  */
-export async function extractPose(video, { start = 0, end, fps = 30, quality = 'full', onProgress } = {}) {
-  const lm = await getLandmarker(quality);
+export async function extractPose(video, { start = 0, end, fps = 30, quality = 'full', onProgress, onStage } = {}) {
+  const lm = await getLandmarker(quality, onStage);
+  onStage?.('骨格を解析中…');
   end = Math.min(end ?? video.duration, video.duration);
   const step = 1 / fps;
   const frames = [];
   const total = Math.max(1, Math.floor((end - start) / step));
-  let lastTs = -1;
+  let lastTs = -1, found = 0;
   for (let i = 0; i <= total; i++) {
     const t = start + i * step;
     if (t > end) break;
@@ -65,13 +109,17 @@ export async function extractPose(video, { start = 0, end, fps = 30, quality = '
     let ts = Math.round(t * 1000);
     if (ts <= lastTs) ts = lastTs + 1; // タイムスタンプは単調増加が必須
     lastTs = ts;
-    const res = lm.detectForVideo(video, ts);
+    const res = lm.detectForVideo(snapshot(video), ts);
     const p = res?.landmarks?.[0];
+    if (p) found++;
     frames.push({ t: +(t - start).toFixed(4), lm: p ? p.map((q) => [+q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +(q.visibility ?? 1).toFixed(2)]) : null });
-    if (i % 3 === 0) onProgress?.(i / total);
-    if (i % 10 === 0) await new Promise((r) => setTimeout(r)); // 画面を固めない
+    if (i % 3 === 0) onProgress?.(i / total, found);
+    if (i % 5 === 0) await new Promise((r) => setTimeout(r)); // 画面を固めない
+    if (i === 20 && found === 0) {
+      throw new Error('人物を検出できませんでした。全身（頭から足元まで）が映るように撮影した動画でお試しください');
+    }
   }
-  onProgress?.(1);
+  onProgress?.(1, found);
   return { fps, start, width: video.videoWidth, height: video.videoHeight, frames };
 }
 
@@ -81,8 +129,7 @@ export async function grabFrame(video, t, maxPx = 640) {
   const r = Math.min(1, maxPx / Math.max(video.videoWidth, video.videoHeight));
   const c = document.createElement('canvas');
   c.width = Math.round(video.videoWidth * r); c.height = Math.round(video.videoHeight * r);
-  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.78);
+  try { c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.78); } catch { return null; }
 }
 
 export const LM = {

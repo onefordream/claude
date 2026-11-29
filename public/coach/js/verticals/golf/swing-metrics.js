@@ -115,6 +115,8 @@ export function analyzeSwing(pose, { view = 'dtl', club = 'driver', handed = 'R'
   for (let i = impact + sec(0.2); i < n - 2; i++) {
     if (v[i] < vPeak * 0.12 && v[i + 1] < vPeak * 0.12 && v[i + 2] < vPeak * 0.12) { finish = i; break; }
   }
+  const lift = hands(address)[1] - hands(top)[1];
+  if (lift < bodyPx * 0.25) throw new Error('スイングの動きを検出できませんでした。クラブを振っている場面（アドレス〜フィニッシュ）が入るように範囲を選んでください');
   const tb = (top - address) * P.dt, td = (impact - top) * P.dt;
   if (top <= address || impact <= top) throw new Error('アドレス〜トップ〜インパクトを判別できませんでした。スイングの前後1秒以上を含めて撮影してください');
   if (td < 0.12 || td > 0.7 || tb < 0.35 || tb > 2.2) warnings.push('スイングの区切りの判定に自信がありません（素振りや複数回のスイングが入っていないか確認）');
