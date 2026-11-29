@@ -1,0 +1,2 @@
+tools/license/private-key*.json
+server/ai-proxy/wrangler.toml

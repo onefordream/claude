@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AI MY COACH ゴルフ</title>
+  <meta name="description" content="スイング動画とスコアから課題を見つけ、目標までの練習を組み立てる、あなた専用のAIゴルフコーチ。データは端末の中だけに保存。">
+  <meta name="theme-color" content="#0b1612">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="coach.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/home" class="logo">AI MY <span>COACH</span></a>
+    <button class="plan-badge" id="plan-badge" data-paywall="badge">フリー</button>
+    <a href="#/settings" class="icon-btn" aria-label="設定">⚙︎</a>
+  </header>
+  <main id="main"><p class="muted center" style="padding:40px">読み込み中…</p></main>
+  <nav id="tabs" class="tabs" aria-label="メニュー"></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>JavaScript を有効にしてください。</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
