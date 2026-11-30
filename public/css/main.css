@@ -705,7 +705,7 @@ body.nav-open { overflow: hidden; }
   gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--c-line-strong);
 }
 .info-table__row dt { font-family: var(--f-heading); font-weight: 700; color: var(--c-ink-soft); font-size: 0.9rem; }
-.info-table__row dd { font-weight: 500; }
+.info-table__row dd { font-weight: 500; white-space: pre-line; }
 .info-links { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2.2rem; }
 
 @media (min-width: 640px) { .info-table__row { grid-template-columns: 200px 1fr; } }
@@ -801,7 +801,7 @@ body.nav-open { overflow: hidden; }
 .entry-fee__list { margin-top: 0.6rem; }
 .entry-fee__list li { position: relative; padding-left: 1.1rem; font-size: 0.9rem; color: var(--c-ink-soft); margin-top: 0.25rem; }
 .entry-fee__list li::before { content: "・"; position: absolute; left: 0; }
-.entry-fee__payment { margin-top: 0.7rem; font-size: 0.88rem; color: var(--c-green-deep); font-weight: 700; }
+.entry-fee__payment { margin-top: 0.7rem; font-size: 0.88rem; color: var(--c-green-deep); font-weight: 700; white-space: pre-line; }
 .entry-fee[hidden] { display: none; }
 
 .cancel-policy { margin-bottom: 1.4rem; border: 1px solid var(--c-line-strong); border-radius: var(--radius-m); padding: 0.9rem 1.1rem; }
