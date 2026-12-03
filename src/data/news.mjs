@@ -25,15 +25,6 @@ export const news = [
     linkLabel: "プロの部 成績表を見る（PDF）",
   },
   {
-    id: "news-2026-12-03-results-amateur",
-    date: "2026-12-03",
-    category: "大会結果",
-    title: "アマの部 成績表を公開しました",
-    body: "本日の大会のアマチュアの部（新ペリア方式）の成績表を公開しました。",
-    url: "/documents/second-tournament-results-amateur.pdf",
-    linkLabel: "アマの部 成績表を見る（PDF）",
-  },
-  {
     id: "news-2026-11-24-guidelines",
     date: "2026-11-24",
     category: "大会要項",

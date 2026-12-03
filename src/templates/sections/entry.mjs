@@ -33,7 +33,6 @@ function renderEntryClosed() {
       <p class="entry-closed__results-title">大会結果</p>
       <div class="entry-closed__results-links">
         <a href="/documents/second-tournament-results-pro.pdf" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">プロの部 成績表を見る（PDF）</a>
-        <a href="/documents/second-tournament-results-amateur.pdf" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">アマの部 成績表を見る（PDF）</a>
       </div>
 
       <div class="next-edition">
