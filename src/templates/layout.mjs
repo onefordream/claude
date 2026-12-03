@@ -10,11 +10,13 @@ const NAV_LINKS = [
   { href: "/#about", en: "ABOUT", ja: "大会について" },
   { href: "/#players", en: "PLAYERS", ja: "出場プロ" },
   { href: "/#info", en: "TOURNAMENT", ja: "大会概要" },
-  { href: "/#entry", en: "ENTRY", ja: "エントリー" },
+  { href: "/#entry", en: site.tournamentEnded ? "RESULTS" : "ENTRY", ja: site.tournamentEnded ? "大会結果" : "エントリー" },
   { href: "/#sponsors", en: "SPONSORS", ja: "スポンサー" },
   { href: "/#first", en: "1st TOURNAMENT", ja: "第1回大会" },
   { href: "/news/", en: "NEWS", ja: "お知らせ" },
 ];
+
+const ENTRY_CTA_LABEL = site.tournamentEnded ? "大会結果はこちら" : "エントリーはこちら";
 
 const FOOTER_LINKS = [
   ...NAV_LINKS,
@@ -114,7 +116,7 @@ export function renderHeader(path = "/") {
     </nav>
 
     <div class="site-header__actions">
-      <a href="${esc(homeLink(path, "#entry"))}" class="btn btn--primary btn--sm btn--arrow">エントリーはこちら<span class="btn__arrow">${ARROW_ICON}</span></a>
+      <a href="${esc(homeLink(path, "#entry"))}" class="btn btn--primary btn--sm btn--arrow">${esc(ENTRY_CTA_LABEL)}<span class="btn__arrow">${ARROW_ICON}</span></a>
       <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="nav-mobile" aria-label="メニューを開く">
         <span></span><span></span><span></span>
       </button>
@@ -167,7 +169,7 @@ export function renderFooter(path = "/") {
 export function renderStickyCta(path = "/") {
   return `
 <div class="sticky-cta" data-sticky-cta>
-  <a href="${esc(homeLink(path, "#entry"))}" class="btn btn--primary btn--block">エントリーはこちら</a>
+  <a href="${esc(homeLink(path, "#entry"))}" class="btn btn--primary btn--block">${esc(ENTRY_CTA_LABEL)}</a>
 </div>`;
 }
 

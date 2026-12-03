@@ -9,6 +9,31 @@
 /** @type {NewsItem[]} */
 export const news = [
   {
+    id: "news-2026-12-03-thanks",
+    date: "2026-12-03",
+    category: "大会終了",
+    title: "第2回大会は無事終了いたしました。ご参加・ご協力ありがとうございました",
+    body: "本日、第2回 SHADOW LADIES PRO-AM TOURNAMENTは盛況のうちに終了いたしました。ご参加いただいた選手の皆さま、ご協力いただいたスポンサー企業様、スタッフの皆さまに、心より御礼申し上げます。来年、第3回大会の開催を予定しております。詳細が決まり次第、改めてお知らせいたします。",
+  },
+  {
+    id: "news-2026-12-03-results-pro",
+    date: "2026-12-03",
+    category: "大会結果",
+    title: "プロの部 成績表を公開しました",
+    body: "本日の大会のプロの部（スクラッチ戦）の成績表を公開しました。",
+    url: "/documents/second-tournament-results-pro.pdf",
+    linkLabel: "プロの部 成績表を見る（PDF）",
+  },
+  {
+    id: "news-2026-12-03-results-amateur",
+    date: "2026-12-03",
+    category: "大会結果",
+    title: "アマの部 成績表を公開しました",
+    body: "本日の大会のアマチュアの部（新ペリア方式）の成績表を公開しました。",
+    url: "/documents/second-tournament-results-amateur.pdf",
+    linkLabel: "アマの部 成績表を見る（PDF）",
+  },
+  {
     id: "news-2026-11-24-guidelines",
     date: "2026-11-24",
     category: "大会要項",

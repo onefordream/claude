@@ -24,7 +24,7 @@ export function renderHero() {
   </figure>
 
   <div class="container hero__actions reveal" data-hero-reveal data-reveal-delay="1">
-    <a href="#entry" class="btn btn--primary btn--lg btn--arrow">エントリーはこちら<span class="btn__arrow">${ARROW_ICON}</span></a>
+    <a href="#entry" class="btn btn--primary btn--lg btn--arrow">${esc(site.tournamentEnded ? "大会結果はこちら" : "エントリーはこちら")}<span class="btn__arrow">${ARROW_ICON}</span></a>
   </div>
 
   <a href="#about" class="hero__scroll" aria-label="次のセクションへスクロール">

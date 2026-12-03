@@ -12,7 +12,43 @@ function quickCard(category, label, cap, btnClass) {
       </div>`;
 }
 
+function renderEntryClosed() {
+  return `
+<section class="section section--entry" id="entry">
+  <div class="entry-hero entry-hero--closed">
+    <div class="container entry-hero__inner">
+      <div class="entry-hero__intro reveal" data-reveal>
+        <p class="entry-hero__eyebrow">THANK YOU</p>
+        <h2 class="entry-hero__title">大会は終了いたしました</h2>
+        <p class="entry-hero__deadline">
+          ${esc(site.eventDateLabelJa)}、${esc(site.nameJa)}は盛況のうちに終了いたしました。<br />
+          ご参加・ご協力・ご支援いただいたすべての皆さまに、心より御礼申し上げます。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="entry-panel entry-panel--closed reveal" data-reveal data-reveal-delay="1">
+      <p class="entry-closed__results-title">大会結果</p>
+      <div class="entry-closed__results-links">
+        <a href="/documents/second-tournament-results-pro.pdf" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">プロの部 成績表を見る（PDF）</a>
+        <a href="/documents/second-tournament-results-amateur.pdf" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">アマの部 成績表を見る（PDF）</a>
+      </div>
+
+      <div class="next-edition">
+        <p class="next-edition__badge">COMING SOON</p>
+        <p class="next-edition__title">${esc(site.nextEdition.label)}</p>
+        <p class="next-edition__note">${esc(site.nextEdition.note)}</p>
+      </div>
+    </div>
+  </div>
+</section>`;
+}
+
 export function renderEntry({ capacity }) {
+  if (site.tournamentEnded) return renderEntryClosed();
+
   const { pro, amateur, deadlinePassed } = capacity;
 
   return `

@@ -28,10 +28,15 @@ export function renderGallery() {
         : `
     <div class="gallery-empty reveal" data-reveal data-reveal-delay="2">
       <p class="gallery-empty__rule" aria-hidden="true"></p>
-      <p class="gallery-empty__title">大会終了後、オフィシャルフォトを公開予定</p>
-      <p class="gallery-empty__desc">大会当日はカメラマンによる撮影を予定しています。終了後、随時こちらのギャラリーに公開いたします。</p>
+      <p class="gallery-empty__title">大会の様子、近日公開予定</p>
+      <p class="gallery-empty__desc">大会当日はプロのカメラマンに撮影していただきました。只今準備中ですので、公開までもうしばらくお楽しみに！</p>
     </div>`
     }
+
+    <div class="gallery-youtube reveal" data-reveal data-reveal-delay="3">
+      <p class="gallery-youtube__title">大会の様子を動画でも配信予定</p>
+      <p class="gallery-youtube__desc">後日、YouTube「ゴリゴルチャンネル」にて大会の様子を配信予定です。ぜひチャンネル登録をお願いします！</p>
+    </div>
   </div>
 </section>`;
 }

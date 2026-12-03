@@ -1,4 +1,5 @@
 import { sponsors } from "../../data/sponsors.mjs";
+import { site } from "../../data/site.mjs";
 import { esc } from "../../lib/render.mjs";
 
 function sponsorTile(sponsor) {
@@ -34,6 +35,11 @@ export function renderSponsors() {
   <div class="container">
     <p class="eyebrow reveal" data-reveal>SPONSORS</p>
     <h2 class="h2 reveal" data-reveal data-reveal-delay="1">スポンサー企業</h2>
+    ${
+      site.tournamentEnded
+        ? `<p class="sponsor-thanks reveal" data-reveal data-reveal-delay="1">今回ご協力いただいたスポンサー企業様、誠にありがとうございました。</p>`
+        : ""
+    }
 
     ${mainSponsor ? mainSponsorBlock(mainSponsor) : ""}
 
@@ -46,8 +52,15 @@ export function renderSponsors() {
     }
 
     <div class="sponsor-cta reveal" data-reveal>
+      ${
+        site.tournamentEnded
+          ? `
+      <p class="sponsor-cta__title">${esc(site.nextEdition.label)}のスポンサー・協賛企業も募集予定です</p>
+      <p class="sponsor-cta__desc">来年開催予定の${esc(site.nextEdition.label)}についても、共に盛り上げていただけるスポンサー・協賛企業様を募集する予定です。ご興味のある企業様はお気軽にお問い合わせください。</p>`
+          : `
       <p class="sponsor-cta__title">スポンサー・協賛企業募集中</p>
-      <p class="sponsor-cta__desc">第2回 SHADOW LADIES PRO-AM TOURNAMENT を共に盛り上げていただけるスポンサー・協賛企業様を募集しております。</p>
+      <p class="sponsor-cta__desc">${esc(site.nameJa)} を共に盛り上げていただけるスポンサー・協賛企業様を募集しております。</p>`
+      }
       <a href="#contact" class="btn btn--secondary" data-contact-topic="sponsor">スポンサーについて問い合わせる</a>
     </div>
   </div>
