@@ -918,6 +918,14 @@ body.nav-open { overflow: hidden; }
 .masonry__trigger img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease-out); }
 .masonry__trigger:hover img { transform: scale(1.05); }
 
+.gallery-external {
+  margin-top: 2.4rem; padding: clamp(2rem, 5vw, 3.5rem) 1.5rem; text-align: center;
+  border: 1.5px solid var(--c-gold); border-radius: var(--radius-l); background: var(--c-white);
+}
+.gallery-external__title { font-family: var(--f-heading); font-weight: 900; font-size: 1.15rem; }
+.gallery-external__desc { color: var(--c-ink-soft); margin-top: 0.5rem; max-width: 46ch; margin-inline: auto; }
+.gallery-external .btn { margin-top: 1.4rem; }
+
 .gallery-empty {
   margin-top: 2.4rem; padding: 3.5rem 1.5rem; text-align: center;
   border: 1.5px dashed var(--c-line-strong); border-radius: var(--radius-l); background: var(--c-white);

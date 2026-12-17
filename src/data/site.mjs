@@ -77,6 +77,9 @@ export const site = {
     note: "来年の開催を予定しております。詳細が決まり次第、こちらで改めてお知らせいたします。",
   },
 
+  // --- 第2回大会フォトギャラリー（外部サイト） -------------------------------
+  photoGalleryUrl: "https://onefordream.github.io/shadow-ladies-proam-gallery/",
+
   // --- キャンセル規定 -------------------------------------------------------
   cancelPolicy: [
     { period: "開催1週間前から", rate: "40%" },

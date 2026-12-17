@@ -1,8 +1,10 @@
 import { currentTournamentGallery } from "../../data/gallery.mjs";
+import { site } from "../../data/site.mjs";
 import { esc } from "../../lib/render.mjs";
 
 export function renderGallery() {
   const hasPhotos = currentTournamentGallery.length > 0;
+  const hasExternalGallery = Boolean(site.photoGalleryUrl);
 
   return `
 <section class="section section--alt" id="gallery">
@@ -11,8 +13,15 @@ export function renderGallery() {
     <h2 class="h2 reveal" data-reveal data-reveal-delay="1">ギャラリー</h2>
 
     ${
-      hasPhotos
+      hasExternalGallery
         ? `
+    <div class="gallery-external reveal" data-reveal data-reveal-delay="2">
+      <p class="gallery-external__title">第2回大会 フォトギャラリー公開中</p>
+      <p class="gallery-external__desc">大会当日にプロのカメラマンが撮影した写真を公開しました。ぜひご覧ください。</p>
+      <a href="${esc(site.photoGalleryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn--secondary">フォトギャラリーを見る</a>
+    </div>`
+        : hasPhotos
+          ? `
     <ul class="masonry reveal" data-reveal data-reveal-delay="2" data-lightbox-group="current">
       ${currentTournamentGallery
         .map(
@@ -25,7 +34,7 @@ export function renderGallery() {
         )
         .join("")}
     </ul>`
-        : `
+          : `
     <div class="gallery-empty reveal" data-reveal data-reveal-delay="2">
       <p class="gallery-empty__rule" aria-hidden="true"></p>
       <p class="gallery-empty__title">大会の様子、近日公開予定</p>
