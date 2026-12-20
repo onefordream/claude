@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupVoiceInputButtons();
   setupCourseNameEdit();
   setupAiCommentDraftButtons();
+  setupDiagnosticSession();
 });
 
 // "AIにコメント案を作ってもらう" buttons on the instructor's comment forms
@@ -676,4 +677,125 @@ function setupUploadGuard() {
       submitBtn.textContent = 'アップロード中...(動画がある場合は時間がかかります)';
     }
   });
+}
+
+// Diagnostic-test "wizard" screen: one shot at a time, success/failure
+// buttons, a progress bar, and an undo that can step back across a
+// category boundary (needed for the 初回診断 flow, which chains all four
+// categories in one sitting). Nothing is saved to the server until the
+// whole session is finished — then the tallied per-category scores are
+// posted once and the student is sent straight to the results screen.
+function setupDiagnosticSession() {
+  const dataEl = document.getElementById('diagnostic-session-data');
+  const root = document.getElementById('diagnostic-session-root');
+  if (!dataEl || !root) return;
+
+  const categories = JSON.parse(dataEl.textContent);
+  const isBaseline = root.getAttribute('data-is-baseline') === '1';
+  const source = root.getAttribute('data-source') || 'category';
+
+  // results[i] holds one boolean per shot already taken in categories[i].
+  const results = categories.map(() => []);
+  let catIndex = 0;
+
+  const isFinished = () => catIndex >= categories.length;
+  const totalShots = () => categories.reduce((sum, c) => sum + c.shots, 0);
+  const shotsDoneSoFar = () =>
+    categories.slice(0, catIndex).reduce((sum, c) => sum + c.shots, 0) + (results[catIndex] ? results[catIndex].length : 0);
+
+  function render() {
+    if (isFinished()) return renderFinished();
+
+    const cat = categories[catIndex];
+    const shotNo = results[catIndex].length + 1;
+    const progressPct = Math.round((shotsDoneSoFar() / totalShots()) * 100);
+    const canUndo = catIndex > 0 || results[0].length > 0;
+    const dots = Array.from({ length: cat.shots })
+      .map((_, i) => {
+        const r = results[catIndex][i];
+        const cls = r === true ? 'success' : r === false ? 'fail' : '';
+        return `<span class="diagnostic-shot-dot ${cls}"></span>`;
+      })
+      .join('');
+
+    root.innerHTML = `
+      ${categories.length > 1 ? `<p class="diagnostic-category-step">カテゴリー ${catIndex + 1}/${categories.length}</p>` : ''}
+      <div class="card diagnostic-session-card">
+        <h2>${escapeHtmlClient(cat.title)}</h2>
+        <p class="muted">${escapeHtmlClient(cat.criteria)}</p>
+        <div class="diagnostic-progress-bar"><div class="diagnostic-progress-fill" style="width:${progressPct}%"></div></div>
+        <p class="diagnostic-shot-label">${shotNo}/${cat.shots}球目</p>
+        <div class="diagnostic-shot-dots">${dots}</div>
+        <div class="diagnostic-shot-buttons">
+          <button type="button" class="diagnostic-fail-btn" id="diagnostic-fail-btn">失敗</button>
+          <button type="button" class="diagnostic-success-btn" id="diagnostic-success-btn">${escapeHtmlClient(cat.successLabel)}</button>
+        </div>
+        <button type="button" class="btn btn-secondary diagnostic-undo-btn" id="diagnostic-undo-btn" ${canUndo ? '' : 'disabled'}>入力を1つ戻す</button>
+      </div>
+    `;
+
+    root.querySelector('#diagnostic-success-btn').addEventListener('click', () => recordShot(true));
+    root.querySelector('#diagnostic-fail-btn').addEventListener('click', () => recordShot(false));
+    root.querySelector('#diagnostic-undo-btn').addEventListener('click', undo);
+  }
+
+  function renderFinished() {
+    root.innerHTML = `
+      <div class="card diagnostic-session-card diagnostic-session-done">
+        <h2>お疲れさまでした!</h2>
+        <p class="muted">全てのショットを記録しました。結果を見てみましょう。</p>
+        <button type="button" class="btn btn-primary diagnostic-finish-btn" id="diagnostic-finish-btn">結果を見る</button>
+        <button type="button" class="btn btn-secondary diagnostic-undo-btn" id="diagnostic-undo-btn">入力を1つ戻す</button>
+      </div>
+    `;
+    root.querySelector('#diagnostic-finish-btn').addEventListener('click', finish);
+    root.querySelector('#diagnostic-undo-btn').addEventListener('click', undo);
+  }
+
+  function recordShot(success) {
+    results[catIndex].push(success);
+    if (results[catIndex].length >= categories[catIndex].shots) catIndex += 1;
+    render();
+  }
+
+  function undo() {
+    if (results[catIndex] && results[catIndex].length > 0) {
+      results[catIndex].pop();
+    } else if (catIndex > 0) {
+      catIndex -= 1;
+      results[catIndex].pop();
+    }
+    render();
+  }
+
+  async function finish() {
+    const finishBtn = root.querySelector('#diagnostic-finish-btn');
+    if (finishBtn) {
+      finishBtn.disabled = true;
+      finishBtn.textContent = '記録中...';
+    }
+    const payload = categories.map((c, i) => ({ category: c.key, score: results[i].filter(Boolean).length }));
+    const body = new URLSearchParams({
+      results: JSON.stringify(payload),
+      is_baseline: isBaseline ? '1' : '0',
+      source,
+    });
+    try {
+      const res = await fetch('/diagnostics/submit', { method: 'POST', body });
+      const data = await res.json();
+      if (data.ok) {
+        window.location.href = `/diagnostics/result?ids=${data.ids.join(',')}`;
+        return;
+      }
+    } catch (err) {
+      // falls through to the error alert below
+    }
+    if (finishBtn) {
+      finishBtn.disabled = false;
+      finishBtn.textContent = '結果を見る';
+    }
+    alert('通信エラーが発生しました。もう一度お試しください。');
+  }
+
+  render();
 }

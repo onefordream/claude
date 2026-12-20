@@ -34,7 +34,17 @@ import {
   buildFallbackRoundAnalysis,
   scoreBandForAverage,
 } from './src/lib/golfStats.js';
-import { DIAGNOSTIC_DRILLS, DIAGNOSTIC_MAX_SCORE, diagnosticDueInfo } from './src/lib/diagnostics.js';
+import {
+  DIAGNOSTIC_CATEGORIES,
+  INITIAL_SOURCE,
+  CUSTOM_SOURCE,
+  CATEGORY_SOURCE,
+  categoryByKey,
+  isValidCategoryKey,
+  diagnosticDueInfo,
+  buildResultSummary,
+  suggestFocusCategory,
+} from './src/lib/diagnostics.js';
 import {
   readBody,
   parseUrlEncoded,
@@ -63,7 +73,7 @@ import {
 } from './src/views/student.js';
 import { studentListPage, studentDetailPage, instructorListPage, instructorMypagePage } from './src/views/admin.js';
 import { videoLibraryPage } from './src/views/videos.js';
-import { diagnosticsPage, newDiagnosticPage } from './src/views/diagnostics.js';
+import { diagnosticsTopPage, diagnosticSessionPage, diagnosticResultPage } from './src/views/diagnostics.js';
 import {
   newRoundStartPage,
   holeEntryPage,
@@ -628,9 +638,10 @@ const routes = [
   { method: 'GET', pattern: /^\/goals\/new$/, handler: requireStudent(handleNewGoalPage) },
   { method: 'POST', pattern: /^\/goals$/, handler: requireStudent(handleCreateGoal) },
   { method: 'POST', pattern: /^\/goals\/(?<id>\d+)\/achieve$/, handler: requireStudent(handleAchieveGoal) },
-  { method: 'GET', pattern: /^\/diagnostics$/, handler: requireStudent(handleDiagnosticsPage) },
-  { method: 'GET', pattern: /^\/diagnostics\/new$/, handler: requireStudent(handleNewDiagnosticPage) },
-  { method: 'POST', pattern: /^\/diagnostics$/, handler: requireStudent(handleCreateDiagnostic) },
+  { method: 'GET', pattern: /^\/diagnostics$/, handler: requireStudent(handleDiagnosticsTop) },
+  { method: 'GET', pattern: /^\/diagnostics\/session$/, handler: requireStudent(handleDiagnosticSession) },
+  { method: 'POST', pattern: /^\/diagnostics\/submit$/, handler: requireStudent(handleSubmitDiagnostic) },
+  { method: 'GET', pattern: /^\/diagnostics\/result$/, handler: requireStudent(handleDiagnosticResult) },
   { method: 'POST', pattern: /^\/ai\/suggest$/, handler: requireStudent(handleAiSuggest) },
   { method: 'GET', pattern: /^\/videos$/, handler: requireAuth(handleVideoLibrary) },
   { method: 'POST', pattern: /^\/videos$/, handler: requireOwner(handleUploadLibraryVideo) },
@@ -1691,69 +1702,129 @@ function handleAchieveGoal(ctx) {
   ]);
 }
 
-// Loads a student's diagnostic tests newest-first, each with its per-drill
-// scores folded into a plain { drillKey: score } object (`scores`) so the
-// view layer never has to join across the two tables itself.
-function loadDiagnosticTests(userId) {
-  const tests = all(`SELECT * FROM diagnostic_tests WHERE user_id = ? ORDER BY test_date DESC, id DESC`, [userId]);
-  if (!tests.length) return [];
-  const ids = tests.map((t) => t.id);
-  const placeholders = ids.map(() => '?').join(',');
-  const results = all(`SELECT * FROM diagnostic_results WHERE diagnostic_test_id IN (${placeholders})`, ids);
-  const scoresByTest = new Map();
-  for (const r of results) {
-    if (!scoresByTest.has(r.diagnostic_test_id)) scoresByTest.set(r.diagnostic_test_id, {});
-    scoresByTest.get(r.diagnostic_test_id)[r.drill_key] = r.score;
+// Loads, per category, the student's latest attempt and their baseline
+// (初回診断) attempt, scanning their full history newest-first once.
+function loadDiagnosticSummary(userId) {
+  const rows = all(`SELECT * FROM diagnostic_tests WHERE user_id = ? ORDER BY test_date DESC, id DESC`, [userId]);
+  const latestByCategory = {};
+  const baselineByCategory = {};
+  for (const r of rows) {
+    if (!latestByCategory[r.category]) latestByCategory[r.category] = r;
+    if (r.is_baseline && !baselineByCategory[r.category]) baselineByCategory[r.category] = r;
   }
-  return tests.map((t) => ({ ...t, scores: scoresByTest.get(t.id) || {} }));
+  return { rows, latestByCategory, baselineByCategory };
 }
 
-function handleDiagnosticsPage(ctx) {
-  const tests = loadDiagnosticTests(ctx.user.id);
-  const dueInfo = diagnosticDueInfo(tests[0] ? tests[0].test_date : null, jstToday());
-  sendHtml(ctx.res, 200, diagnosticsPage({ user: ctx.user, flash: ctx.flash, tests, dueInfo }), [clearFlashCookie()]);
+function handleDiagnosticsTop(ctx) {
+  const { latestByCategory, baselineByCategory } = loadDiagnosticSummary(ctx.user.id);
+  const hasBaseline = DIAGNOSTIC_CATEGORIES.every((c) => baselineByCategory[c.key]);
+  const baselineIds = hasBaseline ? DIAGNOSTIC_CATEGORIES.map((c) => baselineByCategory[c.key].id) : [];
+  const custom = hasBaseline ? suggestFocusCategory(latestByCategory) : null;
+  sendHtml(
+    ctx.res,
+    200,
+    diagnosticsTopPage({
+      user: ctx.user,
+      flash: ctx.flash,
+      hasBaseline,
+      baselineIds,
+      custom,
+      categories: DIAGNOSTIC_CATEGORIES.map((c) => ({ def: c, latest: latestByCategory[c.key] || null })),
+    }),
+    [clearFlashCookie()]
+  );
 }
 
-function handleNewDiagnosticPage(ctx) {
-  sendHtml(ctx.res, 200, newDiagnosticPage({ user: ctx.user, flash: ctx.flash }), [clearFlashCookie()]);
+function handleDiagnosticSession(ctx) {
+  const mode = ctx.query.get('mode') || 'category';
+  let categories;
+  let isBaseline = false;
+  let source = CATEGORY_SOURCE;
+
+  if (mode === 'initial') {
+    categories = DIAGNOSTIC_CATEGORIES;
+    isBaseline = true;
+    source = INITIAL_SOURCE;
+  } else {
+    const key = ctx.query.get('category');
+    if (!isValidCategoryKey(key)) return redirect(ctx.res, '/diagnostics');
+    categories = [categoryByKey(key)];
+    source = mode === 'custom' ? CUSTOM_SOURCE : CATEGORY_SOURCE;
+  }
+
+  sendHtml(
+    ctx.res,
+    200,
+    diagnosticSessionPage({ user: ctx.user, flash: ctx.flash, categories, isBaseline, source }),
+    [clearFlashCookie()]
+  );
 }
 
-async function handleCreateDiagnostic(ctx) {
+// The session wizard (public/client.js) tallies success/failure taps
+// client-side and posts just the final per-category scores here — one row
+// per category in `results`.
+async function handleSubmitDiagnostic(ctx) {
   const { fields } = await parseRequestBody(ctx.req);
-  const testDate = fields.test_date || jstToday();
-  const notes = (fields.notes || '').trim();
-
-  const scores = {};
-  for (const drill of DIAGNOSTIC_DRILLS) {
-    const n = toIntOrNull(fields[`score_${drill.key}`]);
-    if (n === null || n < 0 || n > DIAGNOSTIC_MAX_SCORE) {
-      return sendHtml(
-        ctx.res,
-        400,
-        newDiagnosticPage({
-          user: ctx.user,
-          flash: { type: 'error', message: `${drill.label}の点数は0〜${DIAGNOSTIC_MAX_SCORE}の数字で入力してください。` },
-          values: fields,
-        })
-      );
-    }
-    scores[drill.key] = n;
+  let results;
+  try {
+    results = JSON.parse(fields.results || '[]');
+  } catch {
+    results = [];
   }
+  const isBaseline = fields.is_baseline === '1';
+  const source = [INITIAL_SOURCE, CUSTOM_SOURCE, CATEGORY_SOURCE].includes(fields.source) ? fields.source : CATEGORY_SOURCE;
+  const testDate = jstToday();
 
-  const result = run(`INSERT INTO diagnostic_tests (user_id, test_date, notes) VALUES (?, ?, ?)`, [
-    ctx.user.id,
-    testDate,
-    notes || null,
-  ]);
-  const testId = Number(result.lastInsertRowid);
-  for (const drill of DIAGNOSTIC_DRILLS) {
-    run(`INSERT INTO diagnostic_results (diagnostic_test_id, drill_key, score) VALUES (?, ?, ?)`, [
-      testId,
-      drill.key,
-      scores[drill.key],
-    ]);
+  const insertedIds = [];
+  for (const r of results) {
+    if (!r || !isValidCategoryKey(r.category)) continue;
+    const def = categoryByKey(r.category);
+    const score = Math.max(0, Math.min(def.shots, toIntOrNull(r.score) ?? 0));
+    const result = run(
+      `INSERT INTO diagnostic_tests (user_id, category, score, max_score, is_baseline, source, test_date) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [ctx.user.id, r.category, score, def.shots, isBaseline ? 1 : 0, source, testDate]
+    );
+    insertedIds.push(Number(result.lastInsertRowid));
   }
-  redirect(ctx.res, '/diagnostics', [encodeFlash('success', '診断テストの結果を記録しました。')]);
+  if (!insertedIds.length) return sendJson(ctx.res, 400, { ok: false });
+  sendJson(ctx.res, 200, { ok: true, ids: insertedIds });
+}
+
+function handleDiagnosticResult(ctx) {
+  const ids = (ctx.query.get('ids') || '')
+    .split(',')
+    .map((s) => parseInt(s, 10))
+    .filter(Number.isFinite);
+  if (!ids.length) return redirect(ctx.res, '/diagnostics');
+
+  const placeholders = ids.map(() => '?').join(',');
+  const rows = all(`SELECT * FROM diagnostic_tests WHERE id IN (${placeholders}) AND user_id = ?`, [...ids, ctx.user.id]);
+  if (!rows.length) return redirect(ctx.res, '/diagnostics');
+
+  const results = rows.map((row) => {
+    const history = all(
+      `SELECT * FROM diagnostic_tests WHERE user_id = ? AND category = ? ORDER BY test_date DESC, id DESC`,
+      [ctx.user.id, row.category]
+    );
+    const baselineRow = history.find((h) => h.is_baseline && h.id !== row.id);
+    const previousRow = history.find((h) => h.id !== row.id && (!baselineRow || h.id !== baselineRow.id)) || null;
+    const summary = buildResultSummary({
+      score: row.score,
+      maxScore: row.max_score,
+      baselineScore: baselineRow ? baselineRow.score : null,
+      previousScore: previousRow ? previousRow.score : null,
+    });
+    return {
+      category: row.category,
+      label: categoryByKey(row.category).label,
+      score: row.score,
+      maxScore: row.max_score,
+      isBaseline: !!row.is_baseline,
+      ...summary,
+    };
+  });
+
+  sendHtml(ctx.res, 200, diagnosticResultPage({ user: ctx.user, flash: ctx.flash, results }), [clearFlashCookie()]);
 }
 
 async function handleAiSuggest(ctx) {

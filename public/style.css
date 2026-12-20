@@ -727,24 +727,97 @@ input:focus, textarea:focus, select:focus {
 .field-label { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-soft); margin: 0 0 0.4rem; }
 .field-hint { font-size: var(--fs-xs); font-weight: 400; }
 
-/* ---------- diagnostic test ---------- */
+/* ---------- diagnostic test: top screen ---------- */
 
-.diagnostic-due-banner { border-color: var(--accent-purple); }
-.diagnostic-due-banner h2 { display: flex; align-items: center; gap: 0.4rem; color: var(--accent-purple); }
-.diagnostic-due-banner-ok { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-color: var(--border); }
-.diagnostic-history-row { padding: 0.75rem 0; border-bottom: 1px solid var(--border-soft); }
-.diagnostic-history-row:last-child { border-bottom: none; }
-.diagnostic-history-date { font-weight: 700; margin-bottom: 0.4rem; }
-.diagnostic-history-scores { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.diagnostic-score-chip {
-  font-size: var(--fs-xs);
-  padding: 0.2rem 0.55rem;
+.diagnostic-wide-card { display: block; color: var(--ink); transition: border-color 0.15s ease; }
+.diagnostic-wide-card:hover { text-decoration: none; border-color: var(--accent-purple); }
+.diagnostic-wide-card-locked { cursor: default; }
+.diagnostic-wide-head { display: flex; align-items: flex-start; gap: 0.7rem; color: var(--accent-purple); }
+.diagnostic-wide-head h2 { color: var(--ink); margin-bottom: 0.2rem; }
+.diagnostic-wide-head p { margin: 0; }
+.diagnostic-wide-cta { display: inline-flex; margin-top: 0.9rem; }
+.diagnostic-custom-reason {
+  margin: 0.9rem 0 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-purple-soft);
+}
+.diagnostic-custom-reason p { margin: 0 0 0.5rem; }
+.diagnostic-custom-reason p:last-child { margin-bottom: 0; }
+.diagnostic-custom-label { font-size: var(--fs-xs); font-weight: 700; color: var(--accent-purple); }
+
+.diagnostic-section-title { margin: 1.4rem 0 0.6rem; }
+
+.diagnostic-category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.diagnostic-category-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.3rem;
+  color: var(--accent-purple);
+  transition: border-color 0.15s ease;
+}
+.diagnostic-category-card:hover { text-decoration: none; border-color: var(--accent-purple); }
+.diagnostic-category-name { color: var(--ink); font-weight: 700; font-size: var(--fs-base); }
+.diagnostic-category-score { color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---------- diagnostic test: session (wizard) screen ---------- */
+
+.diagnostic-category-step { font-size: var(--fs-sm); font-weight: 700; color: var(--accent-purple); margin: 0 0 0.5rem; }
+.diagnostic-session-card { text-align: center; }
+.diagnostic-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--green-100);
+  overflow: hidden;
+  margin: 0.9rem 0 0.6rem;
+}
+.diagnostic-progress-fill { height: 100%; background: var(--green-700); transition: width 0.2s ease; }
+.diagnostic-shot-label { font-weight: 700; margin: 0 0 0.5rem; }
+.diagnostic-shot-dots { display: flex; justify-content: center; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.diagnostic-shot-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border-soft); border: 1px solid var(--border); }
+.diagnostic-shot-dot.success { background: var(--green-700); border-color: var(--green-700); }
+.diagnostic-shot-dot.fail { background: var(--danger); border-color: var(--danger); }
+.diagnostic-shot-buttons { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; }
+.diagnostic-shot-buttons button {
+  flex: 1;
+  padding: 1.1rem 0.5rem;
+  border-radius: var(--radius);
+  border: none;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+.diagnostic-success-btn { background: var(--green-700); color: #fff; }
+.diagnostic-success-btn:hover { background: var(--green-900); }
+.diagnostic-fail-btn { background: var(--border-soft); color: var(--ink-soft); }
+.diagnostic-fail-btn:hover { background: var(--border); }
+.diagnostic-undo-btn { width: 100%; }
+.diagnostic-session-done h2 { color: var(--green-700); }
+.diagnostic-finish-btn { width: 100%; margin-bottom: 0.6rem; }
+
+/* ---------- diagnostic test: result screen ---------- */
+
+.diagnostic-result-head { display: flex; align-items: center; justify-content: space-between; }
+.diagnostic-level-badge {
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
   background: var(--accent-purple-soft);
   color: var(--accent-purple);
+  font-size: var(--fs-xs);
+  font-weight: 700;
   white-space: nowrap;
 }
-.diagnostic-history-notes { margin: 0.5rem 0 0; }
+.diagnostic-result-score { font-size: 2.2rem; font-weight: 700; color: var(--green-900); line-height: 1; margin: 0.6rem 0; }
+.diagnostic-result-score-max { font-size: var(--fs-md); color: var(--muted); font-weight: 400; }
+.diagnostic-compare-row { display: flex; justify-content: space-between; padding: 0.3rem 0; font-size: var(--fs-sm); border-top: 1px solid var(--border-soft); }
+.diagnostic-diff-up { color: var(--green-700); font-weight: 700; }
+.diagnostic-diff-down { color: var(--danger); font-weight: 700; }
+.diagnostic-diff-flat { color: var(--muted); font-weight: 700; }
+.diagnostic-baseline-note { margin: 0.4rem 0; }
+.diagnostic-next-goal { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.7rem; color: var(--accent-amber); font-weight: 700; font-size: var(--fs-sm); }
+.diagnostic-back-btn { display: block; text-align: center; }
 
 .radio-pill-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .radio-pill {

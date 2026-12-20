@@ -159,21 +159,22 @@ db.exec(`
     achieved_at TEXT
   );
 
-  -- Periodic in-studio skill-drill diagnostic — see src/lib/diagnostics.js
-  -- for the fixed drill list and the "due again" cadence logic.
+  -- One row per diagnostic-test attempt in a single category (driver / iron
+  -- / approach / putter) — see src/lib/diagnostics.js for the category list
+  -- and scoring/level logic. is_baseline marks a student's first-ever
+  -- attempt at that category (the reference point later attempts compare
+  -- against); source records how the session was started (initial sweep,
+  -- a picked category, or the AI-suggested "my original" test) for display.
   CREATE TABLE IF NOT EXISTS diagnostic_tests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    max_score INTEGER NOT NULL,
+    is_baseline INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'category',
     test_date TEXT NOT NULL,
-    notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS diagnostic_results (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    diagnostic_test_id INTEGER NOT NULL REFERENCES diagnostic_tests(id) ON DELETE CASCADE,
-    drill_key TEXT NOT NULL,
-    score INTEGER NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS library_videos (
@@ -198,8 +199,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_round_holes_round ON round_holes(round_id);
   CREATE INDEX IF NOT EXISTS idx_round_comments_round ON round_comments(round_id);
   CREATE INDEX IF NOT EXISTS idx_record_comments_record ON record_comments(record_id);
-  CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user ON diagnostic_tests(user_id, test_date);
-  CREATE INDEX IF NOT EXISTS idx_diagnostic_results_test ON diagnostic_results(diagnostic_test_id);
+  CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user_cat ON diagnostic_tests(user_id, category, test_date);
 `);
 
 // Additive migrations for columns introduced after the initial release.
@@ -223,6 +223,35 @@ ensureColumn('users', 'avatar_filename', 'TEXT');
 ensureColumn('round_comments', 'read_at', 'TEXT');
 ensureColumn('record_comments', 'read_at', 'TEXT');
 ensureColumn('library_videos', 'thumbnail_filename', 'TEXT');
+
+// One-time migration: the original diagnostic-test release stored one row
+// per multi-drill sitting (test_date/notes plus a separate
+// diagnostic_results table). That shape was replaced, before the feature
+// had any real student data, by the per-category-attempt shape created
+// above, so an old-shape table (recognizable by having no category column)
+// is dropped and recreated empty rather than migrated.
+function migrateDiagnosticTestsSchema() {
+  const columns = db.prepare(`PRAGMA table_info(diagnostic_tests)`).all().map((c) => c.name);
+  if (columns.length && !columns.includes('category')) {
+    db.exec(`
+      DROP TABLE IF EXISTS diagnostic_results;
+      DROP TABLE IF EXISTS diagnostic_tests;
+      CREATE TABLE diagnostic_tests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL,
+        score INTEGER NOT NULL,
+        max_score INTEGER NOT NULL,
+        is_baseline INTEGER NOT NULL DEFAULT 0,
+        source TEXT NOT NULL DEFAULT 'category',
+        test_date TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user_cat ON diagnostic_tests(user_id, category, test_date);
+    `);
+  }
+}
+migrateDiagnosticTestsSchema();
 
 // One-time migration: the old simple round form (round_records: course name,
 // score, putts only) is replaced by the full rounds/round_holes feature.
