@@ -199,7 +199,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_round_holes_round ON round_holes(round_id);
   CREATE INDEX IF NOT EXISTS idx_round_comments_round ON round_comments(round_id);
   CREATE INDEX IF NOT EXISTS idx_record_comments_record ON record_comments(record_id);
-  CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user_cat ON diagnostic_tests(user_id, category, test_date);
 `);
 
 // Additive migrations for columns introduced after the initial release.
@@ -230,6 +229,12 @@ ensureColumn('library_videos', 'thumbnail_filename', 'TEXT');
 // had any real student data, by the per-category-attempt shape created
 // above, so an old-shape table (recognizable by having no category column)
 // is dropped and recreated empty rather than migrated.
+//
+// This has to run, and the DROP has to happen, before anything tries to
+// reference the new `category` column — including the index below. The
+// table's own CREATE TABLE IF NOT EXISTS further up this file is a no-op
+// against an already-deployed database that still has the old shape, so
+// without this step that database would keep the old columns forever.
 function migrateDiagnosticTestsSchema() {
   const columns = db.prepare(`PRAGMA table_info(diagnostic_tests)`).all().map((c) => c.name);
   if (columns.length && !columns.includes('category')) {
@@ -247,11 +252,11 @@ function migrateDiagnosticTestsSchema() {
         test_date TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
-      CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user_cat ON diagnostic_tests(user_id, category, test_date);
     `);
   }
 }
 migrateDiagnosticTestsSchema();
+db.exec(`CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user_cat ON diagnostic_tests(user_id, category, test_date);`);
 
 // One-time migration: the old simple round form (round_records: course name,
 // score, putts only) is replaced by the full rounds/round_holes feature.
