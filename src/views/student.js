@@ -145,6 +145,7 @@ export function dashboardPage({
   greeting,
   todayLabel,
   recentCombined,
+  diagnosticDue,
 }) {
   const recentHtml = recentCombined.length
     ? `<div class="record-card-grid">${recentCombined.map(recentRecordCard).join('')}</div>`
@@ -196,6 +197,14 @@ export function dashboardPage({
           <div class="action-body">
             <div class="action-title">ラウンドスコアを記録する</div>
             <div class="action-desc">ホールごとのスコアを記録して分析する</div>
+          </div>
+          <div class="action-arrow">${icon('chevronRight', { size: 18 })}</div>
+        </a>
+        <a href="/diagnostics" class="action-card action-card-diagnostic ${diagnosticDue ? 'is-due' : ''}">
+          <div class="action-icon">${icon('clipboard', { size: 22 })}</div>
+          <div class="action-body">
+            <div class="action-title">診断テスト${diagnosticDue ? '<span class="action-due-badge">そろそろ</span>' : ''}</div>
+            <div class="action-desc">定期的にドリルの成果をチェックする</div>
           </div>
           <div class="action-arrow">${icon('chevronRight', { size: 18 })}</div>
         </a>

@@ -159,6 +159,23 @@ db.exec(`
     achieved_at TEXT
   );
 
+  -- Periodic in-studio skill-drill diagnostic — see src/lib/diagnostics.js
+  -- for the fixed drill list and the "due again" cadence logic.
+  CREATE TABLE IF NOT EXISTS diagnostic_tests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    test_date TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS diagnostic_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    diagnostic_test_id INTEGER NOT NULL REFERENCES diagnostic_tests(id) ON DELETE CASCADE,
+    drill_key TEXT NOT NULL,
+    score INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS library_videos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -181,6 +198,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_round_holes_round ON round_holes(round_id);
   CREATE INDEX IF NOT EXISTS idx_round_comments_round ON round_comments(round_id);
   CREATE INDEX IF NOT EXISTS idx_record_comments_record ON record_comments(record_id);
+  CREATE INDEX IF NOT EXISTS idx_diagnostic_tests_user ON diagnostic_tests(user_id, test_date);
+  CREATE INDEX IF NOT EXISTS idx_diagnostic_results_test ON diagnostic_results(diagnostic_test_id);
 `);
 
 // Additive migrations for columns introduced after the initial release.

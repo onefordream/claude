@@ -34,6 +34,7 @@ import {
   buildFallbackRoundAnalysis,
   scoreBandForAverage,
 } from './src/lib/golfStats.js';
+import { DIAGNOSTIC_DRILLS, DIAGNOSTIC_MAX_SCORE, diagnosticDueInfo } from './src/lib/diagnostics.js';
 import {
   readBody,
   parseUrlEncoded,
@@ -62,6 +63,7 @@ import {
 } from './src/views/student.js';
 import { studentListPage, studentDetailPage, instructorListPage, instructorMypagePage } from './src/views/admin.js';
 import { videoLibraryPage } from './src/views/videos.js';
+import { diagnosticsPage, newDiagnosticPage } from './src/views/diagnostics.js';
 import {
   newRoundStartPage,
   holeEntryPage,
@@ -626,6 +628,9 @@ const routes = [
   { method: 'GET', pattern: /^\/goals\/new$/, handler: requireStudent(handleNewGoalPage) },
   { method: 'POST', pattern: /^\/goals$/, handler: requireStudent(handleCreateGoal) },
   { method: 'POST', pattern: /^\/goals\/(?<id>\d+)\/achieve$/, handler: requireStudent(handleAchieveGoal) },
+  { method: 'GET', pattern: /^\/diagnostics$/, handler: requireStudent(handleDiagnosticsPage) },
+  { method: 'GET', pattern: /^\/diagnostics\/new$/, handler: requireStudent(handleNewDiagnosticPage) },
+  { method: 'POST', pattern: /^\/diagnostics$/, handler: requireStudent(handleCreateDiagnostic) },
   { method: 'POST', pattern: /^\/ai\/suggest$/, handler: requireStudent(handleAiSuggest) },
   { method: 'GET', pattern: /^\/videos$/, handler: requireAuth(handleVideoLibrary) },
   { method: 'POST', pattern: /^\/videos$/, handler: requireOwner(handleUploadLibraryVideo) },
@@ -857,6 +862,11 @@ function handleDashboard(ctx) {
      FROM lesson_records lr WHERE lr.user_id = ? ORDER BY lr.record_date DESC, lr.id DESC LIMIT 6`,
     [ctx.user.id]
   );
+  const lastDiagnostic = get(
+    `SELECT test_date FROM diagnostic_tests WHERE user_id = ? ORDER BY test_date DESC, id DESC LIMIT 1`,
+    [ctx.user.id]
+  );
+  const diagnosticDue = diagnosticDueInfo(lastDiagnostic ? lastDiagnostic.test_date : null, jstToday()).due;
   sendHtml(
     ctx.res,
     200,
@@ -876,6 +886,7 @@ function handleDashboard(ctx) {
         weekday: 'short',
       }),
       recentCombined,
+      diagnosticDue,
     }),
     [clearFlashCookie()]
   );
@@ -1678,6 +1689,71 @@ function handleAchieveGoal(ctx) {
       'おめでとうございます。見事目標達成されましたね。では次の目標を設定して、更なる高みを目指しましょう'
     ),
   ]);
+}
+
+// Loads a student's diagnostic tests newest-first, each with its per-drill
+// scores folded into a plain { drillKey: score } object (`scores`) so the
+// view layer never has to join across the two tables itself.
+function loadDiagnosticTests(userId) {
+  const tests = all(`SELECT * FROM diagnostic_tests WHERE user_id = ? ORDER BY test_date DESC, id DESC`, [userId]);
+  if (!tests.length) return [];
+  const ids = tests.map((t) => t.id);
+  const placeholders = ids.map(() => '?').join(',');
+  const results = all(`SELECT * FROM diagnostic_results WHERE diagnostic_test_id IN (${placeholders})`, ids);
+  const scoresByTest = new Map();
+  for (const r of results) {
+    if (!scoresByTest.has(r.diagnostic_test_id)) scoresByTest.set(r.diagnostic_test_id, {});
+    scoresByTest.get(r.diagnostic_test_id)[r.drill_key] = r.score;
+  }
+  return tests.map((t) => ({ ...t, scores: scoresByTest.get(t.id) || {} }));
+}
+
+function handleDiagnosticsPage(ctx) {
+  const tests = loadDiagnosticTests(ctx.user.id);
+  const dueInfo = diagnosticDueInfo(tests[0] ? tests[0].test_date : null, jstToday());
+  sendHtml(ctx.res, 200, diagnosticsPage({ user: ctx.user, flash: ctx.flash, tests, dueInfo }), [clearFlashCookie()]);
+}
+
+function handleNewDiagnosticPage(ctx) {
+  sendHtml(ctx.res, 200, newDiagnosticPage({ user: ctx.user, flash: ctx.flash }), [clearFlashCookie()]);
+}
+
+async function handleCreateDiagnostic(ctx) {
+  const { fields } = await parseRequestBody(ctx.req);
+  const testDate = fields.test_date || jstToday();
+  const notes = (fields.notes || '').trim();
+
+  const scores = {};
+  for (const drill of DIAGNOSTIC_DRILLS) {
+    const n = toIntOrNull(fields[`score_${drill.key}`]);
+    if (n === null || n < 0 || n > DIAGNOSTIC_MAX_SCORE) {
+      return sendHtml(
+        ctx.res,
+        400,
+        newDiagnosticPage({
+          user: ctx.user,
+          flash: { type: 'error', message: `${drill.label}の点数は0〜${DIAGNOSTIC_MAX_SCORE}の数字で入力してください。` },
+          values: fields,
+        })
+      );
+    }
+    scores[drill.key] = n;
+  }
+
+  const result = run(`INSERT INTO diagnostic_tests (user_id, test_date, notes) VALUES (?, ?, ?)`, [
+    ctx.user.id,
+    testDate,
+    notes || null,
+  ]);
+  const testId = Number(result.lastInsertRowid);
+  for (const drill of DIAGNOSTIC_DRILLS) {
+    run(`INSERT INTO diagnostic_results (diagnostic_test_id, drill_key, score) VALUES (?, ?, ?)`, [
+      testId,
+      drill.key,
+      scores[drill.key],
+    ]);
+  }
+  redirect(ctx.res, '/diagnostics', [encodeFlash('success', '診断テストの結果を記録しました。')]);
 }
 
 async function handleAiSuggest(ctx) {
