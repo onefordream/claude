@@ -699,22 +699,25 @@ function setupDiagnosticSession() {
   let catIndex = 0;
 
   const isFinished = () => catIndex >= categories.length;
-  const totalShots = () => categories.reduce((sum, c) => sum + c.shots, 0);
-  const shotsDoneSoFar = () =>
-    categories.slice(0, catIndex).reduce((sum, c) => sum + c.shots, 0) + (results[catIndex] ? results[catIndex].length : 0);
 
   function render() {
     if (isFinished()) return renderFinished();
 
     const cat = categories[catIndex];
-    const shotNo = results[catIndex].length + 1;
-    const progressPct = Math.round((shotsDoneSoFar() / totalShots()) * 100);
-    const canUndo = catIndex > 0 || results[0].length > 0;
-    const dots = Array.from({ length: cat.shots })
+    const done = results[catIndex].length;
+    const shotNo = done + 1;
+    const successCount = results[catIndex].filter(Boolean).length;
+    const progressPct = Math.round((done / cat.shots) * 100);
+    const canUndo = catIndex > 0 || done > 0;
+
+    const shotChips = Array.from({ length: cat.shots })
       .map((_, i) => {
         const r = results[catIndex][i];
-        const cls = r === true ? 'success' : r === false ? 'fail' : '';
-        return `<span class="diagnostic-shot-dot ${cls}"></span>`;
+        const n = i + 1;
+        if (r === true) return `<span class="diagnostic-shot-chip success">✓<small>${n}</small></span>`;
+        if (r === false) return `<span class="diagnostic-shot-chip fail">✗<small>${n}</small></span>`;
+        if (i === done) return `<span class="diagnostic-shot-chip active">${n}</span>`;
+        return `<span class="diagnostic-shot-chip">${n}</span>`;
       })
       .join('');
 
@@ -722,15 +725,31 @@ function setupDiagnosticSession() {
       ${categories.length > 1 ? `<p class="diagnostic-category-step">カテゴリー ${catIndex + 1}/${categories.length}</p>` : ''}
       <div class="card diagnostic-session-card">
         <h2>${escapeHtmlClient(cat.title)}</h2>
-        <p class="muted">${escapeHtmlClient(cat.criteria)}</p>
-        <div class="diagnostic-progress-bar"><div class="diagnostic-progress-fill" style="width:${progressPct}%"></div></div>
-        <p class="diagnostic-shot-label">${shotNo}/${cat.shots}球目</p>
-        <div class="diagnostic-shot-dots">${dots}</div>
-        <div class="diagnostic-shot-buttons">
-          <button type="button" class="diagnostic-fail-btn" id="diagnostic-fail-btn">失敗</button>
-          <button type="button" class="diagnostic-success-btn" id="diagnostic-success-btn">${escapeHtmlClient(cat.successLabel)}</button>
+        <p class="muted">${escapeHtmlClient(cat.shortLabel)}</p>
+
+        <div class="diagnostic-shot-head">
+          <span>${shotNo}球目に挑戦</span>
+          <span class="muted">${done}/${cat.shots}球 記録済み</span>
         </div>
-        <button type="button" class="btn btn-secondary diagnostic-undo-btn" id="diagnostic-undo-btn" ${canUndo ? '' : 'disabled'}>入力を1つ戻す</button>
+        <div class="diagnostic-progress-bar"><div class="diagnostic-progress-fill" style="width:${progressPct}%"></div></div>
+
+        <div class="diagnostic-instruction-card">
+          <span class="diagnostic-instruction-icon">◎</span>
+          <p class="diagnostic-instruction-title">狙ったエリアに打とう</p>
+          <p class="muted">設定した距離・方向の範囲に収まれば成功</p>
+        </div>
+
+        <div class="diagnostic-shot-result-head">
+          <span>ショット結果</span>
+          <span class="muted">成功${successCount}球</span>
+        </div>
+        <div class="diagnostic-shot-strip">${shotChips}</div>
+
+        <div class="diagnostic-shot-buttons">
+          <button type="button" class="diagnostic-fail-btn" id="diagnostic-fail-btn">✗ ミス</button>
+          <button type="button" class="diagnostic-success-btn" id="diagnostic-success-btn">✓ 成功</button>
+        </div>
+        <button type="button" class="diagnostic-undo-link" id="diagnostic-undo-btn" ${canUndo ? '' : 'disabled'}>1球戻す</button>
       </div>
     `;
 
@@ -745,7 +764,7 @@ function setupDiagnosticSession() {
         <h2>お疲れさまでした!</h2>
         <p class="muted">全てのショットを記録しました。結果を見てみましょう。</p>
         <button type="button" class="btn btn-primary diagnostic-finish-btn" id="diagnostic-finish-btn">結果を見る</button>
-        <button type="button" class="btn btn-secondary diagnostic-undo-btn" id="diagnostic-undo-btn">入力を1つ戻す</button>
+        <button type="button" class="diagnostic-undo-link" id="diagnostic-undo-btn">1球戻す</button>
       </div>
     `;
     root.querySelector('#diagnostic-finish-btn').addEventListener('click', finish);

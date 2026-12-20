@@ -14,36 +14,67 @@ export const DIAGNOSTIC_CATEGORIES = [
   {
     key: 'driver',
     label: 'ドライバー',
+    shortLabel: '飛距離・方向性',
     shots: 10,
     title: 'ドライバー診断',
-    successLabel: 'フェアウェイキープ',
     criteria: '10球打って、狙った方向(フェアウェイ想定)に打てた本数を測定します。',
   },
   {
     key: 'iron',
     label: 'アイアン',
+    shortLabel: '方向性・距離感',
     shots: 10,
     title: 'アイアン診断',
-    successLabel: '距離・方向OK',
     criteria: '7番アイアンなどで10球打ち、狙った距離・方向に打てた本数を測定します。',
   },
   {
     key: 'approach',
     label: 'アプローチ',
+    shortLabel: '寄せの精度',
     shots: 10,
     title: 'アプローチ診断',
-    successLabel: 'グリーンオン',
     criteria: '30〜50y想定のアプローチを10球打ち、グリーン(目安円)に乗った本数を測定します。',
   },
   {
     key: 'putter',
     label: 'パター',
+    shortLabel: '距離感・方向性',
     shots: 10,
     title: 'パター診断',
-    successLabel: 'カップイン',
     criteria: '1mのパットを10球打ち、入った本数を測定します。',
   },
 ];
+
+// Fixed copy for the "Myオリジナル診断" detail page when a category is
+// suggested as the student's current focus. Keyed by category — a simple,
+// deterministic stand-in for real AI-authored copy, kept in one place so it
+// can be swapped for generated text later without touching the route/view.
+export const CUSTOM_CHALLENGE_TEMPLATES = {
+  driver: {
+    headline: 'ドライバーの方向性を安定させよう',
+    description: '狙った方向へ安定して打てるかチェックします。',
+    testTitle: 'ドライバー方向性チャレンジ',
+    testDescription: 'フェアウェイ想定のエリアに向けて10球。成功した本数を記録しよう。',
+  },
+  iron: {
+    headline: 'アイアンの方向性を安定させよう',
+    description: '狙った方向へ安定して打てるかチェックします。',
+    testTitle: '7番アイアン方向性チャレンジ',
+    testDescription: '目標エリアに向けて10球。成功した本数を記録しよう。',
+  },
+  approach: {
+    headline: 'アプローチの距離感を磨こう',
+    description: '寄せの精度を安定させられるかチェックします。',
+    testTitle: 'アプローチ距離感チャレンジ',
+    testDescription: '30〜50y想定のエリアに向けて10球。グリーンに乗った本数を記録しよう。',
+  },
+  putter: {
+    headline: 'パッティングの安定感を高めよう',
+    description: '決めた距離のパットを安定して沈められるかチェックします。',
+    testTitle: 'パター距離感チャレンジ',
+    testDescription: '1m想定のパットを10球。カップインした本数を記録しよう。',
+  },
+};
 
 export const INITIAL_SOURCE = 'initial';
 export const CUSTOM_SOURCE = 'custom';
@@ -82,35 +113,56 @@ export function diagnosticDueInfo(lastTestDate, today) {
   };
 }
 
-// Level bands, lowest first — an ordered table so thresholds/labels can be
-// tuned later without touching callers. Scores are out of 10.
+// Scores are stored as a raw success count out of the drill's shot count,
+// but always displayed out of 100 (matching the game-like "LEVEL" framing),
+// so every screen converts through this one function.
+export function toPercentScore(score, maxScore) {
+  return Math.round((score / maxScore) * 100);
+}
+
+// Letter-grade bands, highest first — kept as an ordered table so
+// thresholds/labels can be tuned later without touching callers. Scores are
+// out of 100.
 const LEVEL_BANDS = [
-  { max: 3, label: '初級' },
-  { max: 6, label: '中級' },
-  { max: 8, label: '上級' },
-  { max: Infinity, label: 'エキスパート' },
+  { min: 90, label: 'S' },
+  { min: 75, label: 'A' },
+  { min: 60, label: 'B' },
+  { min: 40, label: 'C' },
+  { min: 0, label: 'D' },
 ];
 
-export function levelForScore(score) {
-  return LEVEL_BANDS.find((b) => score <= b.max).label;
+export function levelForScore(score100) {
+  return LEVEL_BANDS.find((b) => score100 >= b.min).label;
 }
 
 // Next-goal rule: aim one success better than today, capped at the drill's
-// max score.
+// max score. Expressed on the raw (out-of-shots) scale since the goal is
+// phrased as "next time, make N/10", not as a percentage.
 export function nextGoalScore(score, maxScore) {
   return Math.min(maxScore, score + 1);
 }
 
 export function buildResultSummary({ score, maxScore, baselineScore, previousScore }) {
+  const score100 = toPercentScore(score, maxScore);
+  const baseline100 = baselineScore == null ? null : toPercentScore(baselineScore, maxScore);
+  const previous100 = previousScore == null ? null : toPercentScore(previousScore, maxScore);
   return {
-    level: levelForScore(score),
-    vsBaseline: baselineScore == null ? null : score - baselineScore,
-    vsPrevious: previousScore == null ? null : score - previousScore,
+    score100,
+    baseline100,
+    previous100,
+    level: levelForScore(score100),
+    vsBaseline: baseline100 == null ? null : score100 - baseline100,
+    vsPrevious: previous100 == null ? null : score100 - previous100,
     nextGoal: nextGoalScore(score, maxScore),
   };
 }
 
-// Picks a focus category for the "Myオリジナル診断" card: the category
+export function averageScore100(score100List) {
+  if (!score100List.length) return 0;
+  return Math.round(score100List.reduce((sum, s) => sum + s, 0) / score100List.length);
+}
+
+// Picks a focus category for the "Myオリジナル診断" feature: the category
 // whose latest attempt scored lowest. `latestByCategory` is
 // { [categoryKey]: latestTestRow } (rows with at least a numeric `score`).
 // Returns null when the student has no diagnostic history yet — they

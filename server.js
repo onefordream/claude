@@ -36,6 +36,7 @@ import {
 } from './src/lib/golfStats.js';
 import {
   DIAGNOSTIC_CATEGORIES,
+  CUSTOM_CHALLENGE_TEMPLATES,
   INITIAL_SOURCE,
   CUSTOM_SOURCE,
   CATEGORY_SOURCE,
@@ -43,6 +44,7 @@ import {
   isValidCategoryKey,
   diagnosticDueInfo,
   buildResultSummary,
+  toPercentScore,
   suggestFocusCategory,
 } from './src/lib/diagnostics.js';
 import {
@@ -73,7 +75,13 @@ import {
 } from './src/views/student.js';
 import { studentListPage, studentDetailPage, instructorListPage, instructorMypagePage } from './src/views/admin.js';
 import { videoLibraryPage } from './src/views/videos.js';
-import { diagnosticsTopPage, diagnosticSessionPage, diagnosticResultPage } from './src/views/diagnostics.js';
+import {
+  diagnosticsTopPage,
+  diagnosticInitialIntroPage,
+  diagnosticCustomPage,
+  diagnosticSessionPage,
+  diagnosticResultPage,
+} from './src/views/diagnostics.js';
 import {
   newRoundStartPage,
   holeEntryPage,
@@ -639,6 +647,8 @@ const routes = [
   { method: 'POST', pattern: /^\/goals$/, handler: requireStudent(handleCreateGoal) },
   { method: 'POST', pattern: /^\/goals\/(?<id>\d+)\/achieve$/, handler: requireStudent(handleAchieveGoal) },
   { method: 'GET', pattern: /^\/diagnostics$/, handler: requireStudent(handleDiagnosticsTop) },
+  { method: 'GET', pattern: /^\/diagnostics\/initial$/, handler: requireStudent(handleDiagnosticInitialIntro) },
+  { method: 'GET', pattern: /^\/diagnostics\/custom$/, handler: requireStudent(handleDiagnosticCustomPage) },
   { method: 'GET', pattern: /^\/diagnostics\/session$/, handler: requireStudent(handleDiagnosticSession) },
   { method: 'POST', pattern: /^\/diagnostics\/submit$/, handler: requireStudent(handleSubmitDiagnostic) },
   { method: 'GET', pattern: /^\/diagnostics\/result$/, handler: requireStudent(handleDiagnosticResult) },
@@ -1719,7 +1729,6 @@ function handleDiagnosticsTop(ctx) {
   const { latestByCategory, baselineByCategory } = loadDiagnosticSummary(ctx.user.id);
   const hasBaseline = DIAGNOSTIC_CATEGORIES.every((c) => baselineByCategory[c.key]);
   const baselineIds = hasBaseline ? DIAGNOSTIC_CATEGORIES.map((c) => baselineByCategory[c.key].id) : [];
-  const custom = hasBaseline ? suggestFocusCategory(latestByCategory) : null;
   sendHtml(
     ctx.res,
     200,
@@ -1728,11 +1737,60 @@ function handleDiagnosticsTop(ctx) {
       flash: ctx.flash,
       hasBaseline,
       baselineIds,
-      custom,
       categories: DIAGNOSTIC_CATEGORIES.map((c) => ({ def: c, latest: latestByCategory[c.key] || null })),
     }),
     [clearFlashCookie()]
   );
+}
+
+function handleDiagnosticInitialIntro(ctx) {
+  sendHtml(ctx.res, 200, diagnosticInitialIntroPage({ user: ctx.user, flash: ctx.flash }), [clearFlashCookie()]);
+}
+
+// Truncates a record's free-text content to a short, single-line snippet for
+// the "AIが参照した記録" list — real student text, not placeholder copy.
+function snippetFrom(text, fallback) {
+  if (!text) return fallback;
+  const oneLine = text.replace(/\s+/g, ' ').trim();
+  return oneLine.length > 40 ? `${oneLine.slice(0, 40)}…` : oneLine;
+}
+
+// Builds the "Myオリジナル診断" suggestion: the category needing the most
+// work (lowest latest score), paired with that category's canned
+// headline/test copy and a few real snippets pulled from the student's own
+// records so the page doesn't just show static text.
+function buildCustomDiagnosticSuggestion(ctx) {
+  const { latestByCategory, baselineByCategory } = loadDiagnosticSummary(ctx.user.id);
+  const hasBaseline = DIAGNOSTIC_CATEGORIES.every((c) => baselineByCategory[c.key]);
+  if (!hasBaseline) return null;
+
+  const picked = suggestFocusCategory(latestByCategory);
+  if (!picked) return null;
+
+  const lesson = get(
+    `SELECT content FROM lesson_records WHERE user_id = ? AND record_type = 'lesson' ORDER BY record_date DESC, id DESC LIMIT 1`,
+    [ctx.user.id]
+  );
+  const practice = get(
+    `SELECT content FROM lesson_records WHERE user_id = ? AND record_type = 'practice' ORDER BY record_date DESC, id DESC LIMIT 1`,
+    [ctx.user.id]
+  );
+  const diagScore100 = toPercentScore(picked.row.score, picked.row.max_score);
+
+  return {
+    category: picked.category,
+    template: CUSTOM_CHALLENGE_TEMPLATES[picked.category.key],
+    context: {
+      lessonSnippet: snippetFrom(lesson && lesson.content, 'まだレッスン記録がありません。'),
+      practiceSnippet: snippetFrom(practice && practice.content, 'まだ自主練習記録がありません。'),
+      diagnosticSnippet: `直近の${picked.category.label}診断は${diagScore100}/100で、他のカテゴリーより伸びしろがあります。`,
+    },
+  };
+}
+
+function handleDiagnosticCustomPage(ctx) {
+  const suggestion = buildCustomDiagnosticSuggestion(ctx);
+  sendHtml(ctx.res, 200, diagnosticCustomPage({ user: ctx.user, flash: ctx.flash, suggestion }), [clearFlashCookie()]);
 }
 
 function handleDiagnosticSession(ctx) {
@@ -1820,6 +1878,7 @@ function handleDiagnosticResult(ctx) {
       score: row.score,
       maxScore: row.max_score,
       isBaseline: !!row.is_baseline,
+      source: row.source,
       ...summary,
     };
   });
