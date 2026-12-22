@@ -1,18 +1,6 @@
 import { layout } from './layout.js';
 import { brand } from '../config.js';
 
-// Draft terms/privacy content for a new studio deployment. This is written
-// to be reasonable out of the box, but it is a template, not legal advice —
-// the operator should have it reviewed (and fill in real contact details,
-// retention periods, governing law, etc.) before relying on it commercially.
-const DRAFT_NOTICE = `
-  <div class="flash flash-error">
-    これは一般的なひな形であり、弁護士による確認を受けたものではありません。
-    実際の運用前に、事業者の情報・データ保持期間・準拠法などの内容を確認・修正し、
-    必要に応じて専門家にご相談のうえご利用ください。
-  </div>
-`;
-
 export function termsPage({ user, flash } = {}) {
   return layout({
     title: '利用規約',
@@ -20,7 +8,6 @@ export function termsPage({ user, flash } = {}) {
     flash,
     body: `
       <h1>利用規約</h1>
-      ${DRAFT_NOTICE}
       <div class="card legal-doc">
         <p>この利用規約（以下「本規約」）は、${brand.studioName}（以下「当スタジオ」）が提供する「${brand.tagline}」（以下「本サービス」）の利用条件を定めるものです。本サービスを利用する生徒・保護者・指導者等の利用者（以下「利用者」）は、本規約に同意のうえ本サービスをご利用ください。</p>
 
@@ -63,7 +50,7 @@ export function termsPage({ user, flash } = {}) {
         <h2>第11条（準拠法・管轄）</h2>
         <p>本規約の解釈には日本法を準拠法とします。本サービスに関して生じた紛争については、当スタジオの所在地を管轄する裁判所を第一審の専属的合意管轄とします。</p>
 
-        <p class="muted">最終更新日：${new Date().toISOString().slice(0, 10)}（ひな形）</p>
+        <p class="muted">最終更新日：${new Date().toISOString().slice(0, 10)}</p>
       </div>
     `,
   });
@@ -76,7 +63,6 @@ export function privacyPage({ user, flash } = {}) {
     flash,
     body: `
       <h1>プライバシーポリシー</h1>
-      ${DRAFT_NOTICE}
       <div class="card legal-doc">
         <p>${brand.studioName}（以下「当スタジオ」）は、「${brand.tagline}」（以下「本サービス」）における利用者の個人情報・記録データを、以下の方針に基づき取り扱います。</p>
 
@@ -113,7 +99,7 @@ export function privacyPage({ user, flash } = {}) {
         <h2>8. 本ポリシーの変更</h2>
         <p>当スタジオは、必要に応じて本ポリシーを変更することがあります。変更後の内容は本サービス上での掲示をもって効力を生じます。</p>
 
-        <p class="muted">最終更新日：${new Date().toISOString().slice(0, 10)}（ひな形）</p>
+        <p class="muted">最終更新日：${new Date().toISOString().slice(0, 10)}</p>
       </div>
     `,
   });
