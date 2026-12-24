@@ -80,6 +80,9 @@ export const site = {
   // --- 第2回大会フォトギャラリー（外部サイト） -------------------------------
   photoGalleryUrl: "https://onefordream.github.io/shadow-ladies-proam-gallery/",
 
+  // --- 第2回大会の様子（YouTube動画） -----------------------------------
+  tournamentVideoId: "NH55Mve5TyU",
+
   // --- キャンセル規定 -------------------------------------------------------
   cancelPolicy: [
     { period: "開催1週間前から", rate: "40%" },

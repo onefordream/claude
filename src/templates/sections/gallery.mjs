@@ -43,8 +43,17 @@ export function renderGallery() {
     }
 
     <div class="gallery-youtube reveal" data-reveal data-reveal-delay="3">
-      <p class="gallery-youtube__title">大会の様子を動画でも配信予定</p>
-      <p class="gallery-youtube__desc">後日、YouTube「ゴリゴルチャンネル」にて大会の様子を配信予定です。ぜひチャンネル登録をお願いします！</p>
+      <p class="gallery-youtube__title">大会の様子を動画で公開中</p>
+      <div class="gallery-youtube__frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/${esc(site.tournamentVideoId)}"
+          title="SHADOW LADIES PRO-AM TOURNAMENT 第2回大会の様子"
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <p class="gallery-youtube__desc">YouTube「ゴリゴルチャンネル」にて大会の様子を公開しました。ぜひチャンネル登録をお願いします！</p>
     </div>
   </div>
 </section>`;

@@ -940,6 +940,12 @@ body.nav-open { overflow: hidden; }
 }
 .gallery-youtube__title { font-family: var(--f-heading); font-weight: 900; font-size: 1.02rem; }
 .gallery-youtube__desc { color: var(--c-ink-soft); margin-top: 0.5rem; max-width: 46ch; margin-inline: auto; }
+.gallery-youtube__frame {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; margin-top: 1.2rem;
+  overflow: hidden; border-radius: var(--radius-l); box-shadow: var(--shadow-card);
+  background: #000;
+}
+.gallery-youtube__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 .lightbox {
   position: fixed; inset: 0; z-index: 200;
